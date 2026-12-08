@@ -186,8 +186,35 @@ class TuneControl {
             this._expectEcho(await this.link.sendToDme(0x2F, req), req);
             this.map = n;
             this.mapConfirmed = false;
+            // ReBuild: remember the chosen map so it is re-applied after a restart (the DME
+            // itself boots on Map 1; the saved value survives in data/settings.json).
+            if (this.tuner === 'rebuild') this.ctx.settings.set('rebuildLastMap', n, 'app');
             return this.mapNames()[n - 1] + ' · accepted by the DME';
         });
+    }
+
+    /**
+     * ReBuild only: after a restart the DME is back on Map 1, so re-send the last map the user
+     * chose (saved in settings). Called when the diagnostic link comes up at boot. Silent — no
+     * "Sending…" note, since nobody is looking at the screen then. Map 1 needs no send (that is
+     * where the DME already boots).
+     */
+    async restoreMap() {
+        if (this.tuner !== 'rebuild' || !this.armed) return;
+        if (!this.link || !this.link.available) return;
+        const saved = this.ctx.settings.get('rebuildLastMap');
+        if (!(saved >= 2 && saved <= 4)) { if (saved === 1) this.map = 1; return; }
+        try {
+            const req = [0x01, saved - 1];
+            this._expectEcho(await this.link.sendToDme(0x2F, req), req);
+            this.map = saved;
+            this.mapConfirmed = false;
+            this.note = this.mapNames()[saved - 1] + ' · restored after restart';
+            this.noteType = 'go';
+            this.log.info('tune: restored Map ' + saved + ' after restart');
+        } catch (e) {
+            this.log.warn('tune: restore Map ' + saved + ' failed: ' + String(e && e.message || e));
+        }
     }
 
     /** Live engine speed, or null (no live value: unknown, or demo data). */

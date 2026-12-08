@@ -192,7 +192,9 @@ mgu.run({
         // the diagnostic link often comes up after the app started (at boot): detect again then
         // (the car came up: the DME starts on its own strategy, so what is wanted - Drive mode's - goes again)
         if (controller.link) controller.link.onAvailable((on) => controller.refresh().then(() => tune.refresh())
-            .then(() => xdrive.refresh()).then(() => (on ? auto.linkUp() : null)).then(repaint).catch((e) => log.error('link', e)));
+            .then(() => xdrive.refresh()).then(() => (on ? tune.restoreMap() : null)).then(() => (on ? auto.linkUp() : null)).then(repaint).catch((e) => log.error('link', e)));
+        // if the link is already up when the app starts (app re-opened, not a cold boot), re-apply now too
+        if (controller.link && controller.link.available) tune.restoreMap().then(repaint).catch((e) => log.error('restore', e));
         // the engine unit (armed) or the DSC (xDrive on) not found at start-up: looked for again, ignition on (rescan.js)
         setInterval(rescan({ car, dmeLost: lost, xdrive, controller, log, repaint }), RESCAN_MS);
         await render();
